@@ -1,0 +1,9 @@
+# Cloudflare Pages direct upload config
+# Deploy with: npx wrangler pages deploy . --project-name=logs-folder-generator
+# Or connect this Git repo in Cloudflare Pages with:
+#   Framework preset: None
+#   Build command: (leave empty)
+#   Build output directory: /
+name = "logs-folder-generator"
+compatibility_date = "2026-12-30"
+pages_build_output_dir = "."
