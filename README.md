@@ -15,8 +15,10 @@ This is a pure static site (no build step, no server-side code), so it works on 
 1. Push this folder to GitHub / GitLab.
 2. Cloudflare Dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
 3. Select the repo and set:
-   - Framework preset: **None**
-   - Build command: *(leave empty)*
+   - Framework preset: **None** (or **Other**)
+   - Build command: `npm run build` (or `echo "static"` — no-op, nothing to compile)
+   - Deploy command: `npm run deploy` (or `echo "static"` — Cloudflare publishes the output directory itself)
+   - Preview command: `npm run preview` (zero-dependency local static server on port 8787)
    - Build output directory: `/`
    - Root directory: `/`
 4. **Save and Deploy**.

@@ -1,0 +1,11 @@
+{
+  "name": "logs-folder-generator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Static Minecraft Fabric logs folder generator",
+  "scripts": {
+    "build": "node -e \"console.log('Static site: no build step required')\"",
+    "deploy": "node -e \"console.log('Cloudflare Pages publishes the root directory automatically')\"",
+    "preview": "node scripts/preview.js"
+  }
+}
