@@ -9,7 +9,7 @@ namespace LogForge
     public class Dashboard : Form
     {
         private readonly Settings settings;
-        private TextBox gameBox, urlBox, targetsBox, subfoldersBox, outputBox;
+        private TextBox gameBox, urlBox, targetsBox, subfoldersBox, bannedBox, outputBox;
         private CheckBox logsCheck, crashCheck, configCheck, deleteZipCheck;
         private NumericUpDown similarityNum;
         private Label pathStatus, endpointStatus, footerStatus;
@@ -145,7 +145,7 @@ namespace LogForge
             g2.Controls.Add(endpointStatus);
             Controls.Add(g2);
 
-            GroupBox g3 = MakeGroup("3  CLEANUP RULES", left, 250, width, 196);
+            GroupBox g3 = MakeGroup("3  CLEANUP RULES", left, 250, width, 228);
             logsCheck = MakeCheck("Clear logs folder (all files, including latest.log and .log.gz)", 12, 24, 440, true);
             crashCheck = MakeCheck("Clear crash-reports folder", 12, 48, 440, true);
             configCheck = MakeCheck("Delete matching config files and folders inside game folder", 12, 72, 440, true);
@@ -173,18 +173,22 @@ namespace LogForge
             g3.Controls.Add(MakeLabel("CONFIG SUBFOLDERS (relative to game folder)", 480, 126, 420, true, Muted));
             subfoldersBox = MakeInput(480, 144, 420);
             g3.Controls.Add(subfoldersBox);
+
+            g3.Controls.Add(MakeLabel("EXTRA FORBIDDEN LOG TERMS (whole lines deleted)", 480, 178, 420, true, Muted));
+            bannedBox = MakeInput(480, 196, 420);
+            g3.Controls.Add(bannedBox);
             Controls.Add(g3);
 
-            scanBtn = MakeButton("SCAN / DRY RUN", left, 460, 180, 38, false);
+            scanBtn = MakeButton("SCAN / DRY RUN", left, 490, 180, 38, false);
             scanBtn.Click += RunDry;
             Controls.Add(scanBtn);
-            runBtn = MakeButton("RUN CLEAN & INSTALL LOGS", left + 192, 460, 290, 38, true);
+            runBtn = MakeButton("RUN CLEAN & INSTALL LOGS", left + 192, 490, 290, 38, true);
             runBtn.Click += RunClean;
             Controls.Add(runBtn);
-            Button saveBtn = MakeButton("Save settings", left + 494, 460, 130, 38, false);
+            Button saveBtn = MakeButton("Save settings", left + 494, 490, 130, 38, false);
             saveBtn.Click += delegate { CollectSettings(); settings.Save(LogCore.SettingsPath); Append("Settings saved."); };
             Controls.Add(saveBtn);
-            Button resetBtn = MakeButton("Reset defaults", left + 636, 460, 130, 38, false);
+            Button resetBtn = MakeButton("Reset defaults", left + 636, 490, 130, 38, false);
             resetBtn.Click += delegate
             {
                 if (File.Exists(LogCore.SettingsPath)) File.Delete(LogCore.SettingsPath);
@@ -192,7 +196,7 @@ namespace LogForge
                 Append("Defaults restored.");
             };
             Controls.Add(resetBtn);
-            Button exitBtn = MakeButton("Exit", left + 778, 460, 142, 38, false);
+            Button exitBtn = MakeButton("Exit", left + 778, 490, 142, 38, false);
             exitBtn.Click += delegate { Close(); };
             Controls.Add(exitBtn);
 
@@ -204,8 +208,8 @@ namespace LogForge
             outputBox.BackColor = Surface;
             outputBox.BorderStyle = BorderStyle.FixedSingle;
             outputBox.Font = new Font("Consolas", 9F);
-            outputBox.Location = new Point(left, 512);
-            outputBox.Size = new Size(width, 190);
+            outputBox.Location = new Point(left, 540);
+            outputBox.Size = new Size(width, 160);
             Controls.Add(outputBox);
 
             footerStatus = MakeLabel("SAFETY: all deletions are restricted to the game folder; reparse points and paths outside it are skipped.", left, 710, width, true, Accent);
@@ -236,6 +240,7 @@ namespace LogForge
             similarityNum.Value = settings.SimilarityPercent;
             targetsBox.Text = settings.ConfigTargets;
             subfoldersBox.Text = settings.ConfigSubfolders;
+            bannedBox.Text = settings.BannedLogTerms;
             UpdatePathStatus();
         }
 
@@ -250,6 +255,7 @@ namespace LogForge
             settings.SimilarityPercent = (int)similarityNum.Value;
             settings.ConfigTargets = targetsBox.Text.Trim();
             settings.ConfigSubfolders = subfoldersBox.Text.Trim();
+            settings.BannedLogTerms = bannedBox.Text.Trim();
         }
 
         private void UpdatePathStatus()
@@ -348,7 +354,7 @@ namespace LogForge
                          "  • logs folder contents (all files incl. latest.log)\n" +
                          (settings.ClearCrashReports ? "  • crash-reports folder contents\n" : "") +
                          (settings.ClearConfigs ? "  • " + configHits + " matching config file(s)/folder(s)\n" : "") +
-                         "\nThen download " + LogCore.ResolveZipUrl(settings.LogsUrl) + " and extract into logs.\n\nContinue?";
+                         "\nThen download " + LogCore.ResolveZipUrl(settings.LogsUrl, settings.BannedLogTerms) + " and extract into logs.\n\nContinue?";
             if (MessageBox.Show(this, msg, "Confirm cleanup", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 
             settings.Save(LogCore.SettingsPath);

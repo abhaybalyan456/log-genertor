@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Logs Folder Generator</title>
-  <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=4">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <div class="top-rule"></div>
@@ -79,25 +79,13 @@
       </section>
 
       <section class="section">
-        <div class="section-head">Scrub rules <span class="hint">applied to all text</span></div>
-        <ul class="rule-list">
-          <li>
-            <span class="rule-mark">×</span>
-            <div>
-              <strong>combined client / client.jar</strong>
-              <small>mod entry, jar path, stdout, stack traces</small>
-            </div>
-            <span class="count" id="countCombined">0</span>
-          </li>
-          <li>
-            <span class="rule-mark">×</span>
-            <div>
-              <strong>apple-skin / Mouse Tweaks</strong>
-              <small>hidden mouse-tweaks mod &amp; startup lines</small>
-            </div>
-            <span class="count" id="countAppleskin">0</span>
-          </li>
-        </ul>
+        <div class="section-head">Forbidden text terms <span class="hint">whole line deleted</span></div>
+        <label class="field">
+          <span>DELETE ANY LINE CONTAINING (COMMA SEPARATED)</span>
+          <textarea id="bannedTerms" rows="3" spellcheck="false" autocomplete="off">combined, client.jar, apple skin, appleskin, mouse tweaks, mousetweaks</textarea>
+        </label>
+        <p class="field-note">Case and punctuation insensitive. Add any extra name here and every line containing it is removed completely from all three files.</p>
+        <div id="termStats" class="term-stats"></div>
       </section>
 
       <section class="section">
@@ -172,8 +160,8 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="src/samples.js"></script>
-  <script src="src/generator.js"></script>
-  <script src="src/app.js"></script>
+  <script src="src/samples.js?v=4"></script>
+  <script src="src/generator.js?v=4"></script>
+  <script src="src/app.js?v=4"></script>
 </body>
 </html>

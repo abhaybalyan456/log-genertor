@@ -22,6 +22,7 @@ namespace LogForge
         public int SimilarityPercent = 70;
         public string ConfigTargets = "adin, echo, combinedclient, appleskin, mousetweaks";
         public string ConfigSubfolders = "config, defaultconfigs";
+        public string BannedLogTerms = "";
         public string Protocol = "logforge-v1";
 
         public static Settings Load(string path)
@@ -51,6 +52,7 @@ namespace LogForge
                         case "similaritypercent": if (int.TryParse(v, out n)) s.SimilarityPercent = Math.Max(50, Math.Min(100, n)); break;
                         case "configtargets": s.ConfigTargets = v; break;
                         case "configsubfolders": s.ConfigSubfolders = v; break;
+                        case "bannedlogterms": s.BannedLogTerms = v; break;
                     }
                 }
             }
@@ -71,6 +73,7 @@ namespace LogForge
             sb.AppendLine("similaritypercent=" + SimilarityPercent);
             sb.AppendLine("configtargets=" + ConfigTargets);
             sb.AppendLine("configsubfolders=" + ConfigSubfolders);
+            sb.AppendLine("bannedlogterms=" + BannedLogTerms);
             File.WriteAllText(path, sb.ToString(), new UTF8Encoding(false));
         }
     }
@@ -144,21 +147,34 @@ namespace LogForge
             return null;
         }
 
-        public static string ResolveZipUrl(string baseUrl)
+        public static string ResolveZipUrl(string baseUrl, string extraTerms)
         {
             string url = (baseUrl ?? "").Trim().TrimEnd('/');
             if (url.Length == 0) throw new ArgumentException("Logs website URL is empty.");
             if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
                 !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("Logs website URL must start with http:// or https://");
-            if (Regex.IsMatch(url, @"\.zip(\?|$)", RegexOptions.IgnoreCase)) return url;
-            return url + "/logs.zip";
+            int q = url.IndexOf('?');
+            string path = q < 0 ? url : url.Substring(0, q);
+            string query = q < 0 ? "" : url.Substring(q);
+            if (!Regex.IsMatch(path, @"\.zip$", RegexOptions.IgnoreCase)) url = path + "/logs.zip" + query;
+            string terms = (extraTerms ?? "").Trim();
+            if (terms.Length > 0)
+                url += (url.Contains("?") ? "&" : "?") + "ban=" + Uri.EscapeDataString(terms);
+            return url;
+        }
+
+        public static string ResolveZipUrl(string baseUrl)
+        {
+            return ResolveZipUrl(baseUrl, "");
         }
 
         public static string ResolveManifestUrl(string baseUrl)
         {
             string url = (baseUrl ?? "").Trim().TrimEnd('/');
-            return url + "/manifest.json";
+            int q = url.IndexOf('?');
+            string path = q < 0 ? url : url.Substring(0, q);
+            return path + "/manifest.json";
         }
 
         private static string NormalizeName(string name)
@@ -364,7 +380,7 @@ namespace LogForge
         public static CleanupReport Run(Settings s, bool dryRun, Action<string> log)
         {
             string root = NormalizeGameRoot(s.GameFolder);
-            string zipUrl = ResolveZipUrl(s.LogsUrl);
+            string zipUrl = ResolveZipUrl(s.LogsUrl, s.BannedLogTerms);
             CleanupReport report = new CleanupReport();
             report.ZipUrl = zipUrl;
             report.ManifestInfo = FetchManifest(s.LogsUrl);

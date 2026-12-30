@@ -8,6 +8,7 @@
     modA: 'adin',
     modB: 'echo',
     timing: 'end',
+    bannedTerms: G.DEFAULT_BANNED_TERMS,
     customFiles: null,
     result: null,
     activeFile: 0,
@@ -70,8 +71,14 @@
     badge.classList.toggle('dirty', !clean);
     badge.innerHTML = clean ? '<span class="check-mark">✓</span> CLEAN' : '✕ ' + result.violations.length + ' MATCH';
     badge.title = clean ? 'No forbidden client or mod identifiers remain' : result.violations.join(' | ');
-    $('countCombined').textContent = result.totalRemoved.combined;
-    $('countAppleskin').textContent = result.totalRemoved.appleskin;
+    const byTerm = result.files.reduce((acc, f) => {
+      for (const k in f.stats.removedByTerm) acc[k] = (acc[k] || 0) + f.stats.removedByTerm[k];
+      return acc;
+    }, {});
+    const terms = G.parseTerms(state.bannedTerms);
+    $('termStats').innerHTML = terms.map((t) =>
+      '<span class="term-chip' + (!byTerm[t] ? ' zero' : '') + '">' + esc(t) + ' <b>' + (byTerm[t] || 0) + '</b></span>'
+    ).join('') + '<span class="term-chip"><b>' + result.totalDeletedLines + '</b> lines removed</span>';
   }
 
   function renderViewer() {
@@ -121,6 +128,7 @@
       modA: state.modA,
       modB: state.modB,
       timing: state.timing,
+      bannedTerms: state.bannedTerms,
       now: new Date(),
       files: state.customFiles,
     };
@@ -160,6 +168,10 @@
     }
     $('timing').addEventListener('change', () => {
       state.timing = $('timing').value;
+      build();
+    });
+    $('bannedTerms').addEventListener('input', () => {
+      state.bannedTerms = $('bannedTerms').value;
       build();
     });
     $('downloadBtn').addEventListener('click', () => build({ download: true }).catch((e) => toast(e.message, true)));

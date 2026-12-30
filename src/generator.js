@@ -11,18 +11,8 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
-  const BANNED = [
-    {
-      id: 'combined',
-      label: 'combined client / client.jar',
-      re: /\bcombined[_\-\s]?client\b|\bcombined\b|client\.jar/i,
-    },
-    {
-      id: 'appleskin',
-      label: 'apple-skin / Mouse Tweaks',
-      re: /apple[_\-\s]?skin|\bmouse[_\-\s]?tweaks\b/i,
-    },
-  ];
+  // Any line containing ANY of these terms (case / punctuation insensitive) is deleted in full.
+  const DEFAULT_BANNED_TERMS = 'combined, client.jar, apple skin, appleskin, mouse tweaks, mousetweaks';
 
   const TS_PREFIX = /^\[(\d{2}):(\d{2}):(\d{2})\](\s\[[^\]]+\]:\s)/;
   const RE_LOADING = /^\[\d{2}:\d{2}:\d{2}\](\s\[[^\]]+\]:\s)?Loading (\d+) mods:$/;
@@ -31,9 +21,25 @@
   const RE_MOD_CHILD = /^\t   [|\\]-- /;
   const RE_STACK = /^(\tat |Caused by:|\.\.\. \d+ more)/;
 
-  function bannedMatch(text) {
-    for (const rule of BANNED) {
-      if (rule.re.test(text)) return rule;
+  function normalizeForMatch(s) {
+    return String(s == null ? '' : s).toLowerCase().replace(/[_\-\s]+/g, ' ').trim();
+  }
+
+  function parseTerms(raw) {
+    const parts = Array.isArray(raw) ? raw : String(raw == null ? DEFAULT_BANNED_TERMS : raw).split(/[\n,;]+/);
+    const seen = new Set();
+    const out = [];
+    for (const p of parts) {
+      const t = normalizeForMatch(p);
+      if (t && !seen.has(t)) { seen.add(t); out.push(t); }
+    }
+    return out;
+  }
+
+  function bannedMatch(text, terms) {
+    const hay = normalizeForMatch(text);
+    for (const term of terms) {
+      if (hay.indexOf(term) >= 0) return term;
     }
     return null;
   }
@@ -70,25 +76,50 @@
   function processLines(lines, opts) {
     const modA = sanitizeId(opts.modA, 'adin');
     const modB = sanitizeId(opts.modB, 'echo');
-    const stats = { removed: { combined: 0, appleskin: 0 }, injected: 0, retimed: 0 };
+    const terms = parseTerms(opts.bannedTerms);
+    const stats = { removed: { combined: 0, appleskin: 0 }, removedByTerm: {}, deletedLines: 0, injected: 0, retimed: 0 };
     const aliases = new Set(['adin', 'echo', 'echoclient', modA.toLowerCase(), modB.toLowerCase()]);
     const isOldBrand = (s) => aliases.has(String(s).trim().toLowerCase());
 
-    // Pass 1: remove forbidden lines, filter list lines, strip orphan stack traces
+    function countRemoval(term) {
+      stats.deletedLines++;
+      stats.removedByTerm[term] = (stats.removedByTerm[term] || 0) + 1;
+      if (/combined|client\.jar/.test(term)) stats.removed.combined++;
+      else stats.removed.appleskin++;
+    }
+
+    // Pass 1: delete the ENTIRE line on any forbidden term, plus orphaned stack traces
     const cleaned = [];
     let droppingTrace = false;
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
 
+      const hit = bannedMatch(line, terms);
+      if (hit) {
+        countRemoval(hit);
+        if (line.startsWith('\t- ') || line.startsWith('\t   ')) {
+          // Drop dependency tree lines belonging to this mod entry
+          while (i + 1 < lines.length && (RE_MOD_CHILD.test(lines[i + 1]) || lines[i + 1].startsWith('\t   '))) {
+            i++;
+            countRemoval(hit);
+          }
+        }
+        if (TS_PREFIX.test(line)) droppingTrace = true;
+        continue;
+      }
+
+      if (droppingTrace && (RE_STACK.test(line) || line.trim() === '')) continue;
+      droppingTrace = false;
+
+      // Keep resource-manager lines that are clean, and ensure both fresh names appear
       const reload = line.match(RE_RELOAD);
       if (reload) {
         const prefix = '[' + line.slice(1, 9) + ']' + reload[1] + 'Reloading ResourceManager: ';
         const items = reload[2].split(', ');
         const kept = [];
         for (const item of items) {
-          const r = bannedMatch(item);
-          if (r) { stats.removed[r.id]++; continue; }
           if (isOldBrand(item)) continue;
+          if (bannedMatch(item, terms)) continue;
           if (item !== modA && item !== modB && !kept.includes(item)) kept.push(item);
         }
         const vanillaIdx = kept.indexOf('vanilla');
@@ -98,23 +129,6 @@
         stats.injected += 2;
         continue;
       }
-
-      const hit = bannedMatch(line);
-      if (hit) {
-        if (line.startsWith('\t- ') || line.startsWith('\t   ')) {
-          // Drop this mod entry together with any dependency tree lines under it
-          while (i + 1 < lines.length && (RE_MOD_CHILD.test(lines[i + 1]) || lines[i + 1].startsWith('\t   '))) {
-            i++;
-            stats.removed[hit.id]++;
-          }
-        }
-        stats.removed[hit.id]++;
-        if (TS_PREFIX.test(line)) droppingTrace = true;
-        continue;
-      }
-
-      if (droppingTrace && (RE_STACK.test(line) || line.trim() === '')) continue;
-      droppingTrace = false;
 
       cleaned.push(line);
     }
@@ -131,7 +145,7 @@
         const children = [];
         let j = i + 1;
         while (j < end && RE_MOD_CHILD.test(cleaned[j])) { children.push(cleaned[j]); j++; }
-        if (!isOldBrand(m[1]) && !bannedMatch(m[1])) groups.push({ id: m[1], head: cleaned[i], children });
+        if (!isOldBrand(m[1]) && !bannedMatch(m[1], terms)) groups.push({ id: m[1], head: cleaned[i], children });
         i = j;
       }
       if (!groups.some((g) => g.id === modA)) {
@@ -465,6 +479,7 @@
 
   async function generate(opts) {
     const now = opts.now || new Date();
+    const terms = parseTerms(opts.bannedTerms);
     const sources = (opts.files && opts.files.length ? opts.files : builtInFiles()).slice();
     // Keep the canonical order: two dated sessions, then latest.log
     sources.sort((a, b) => {
@@ -485,7 +500,7 @@
       const name = isLatest ? 'latest.log' : fmtDate(startDate) + '-' + (built.filter((x) => !x.isLatest).length + 1) + '.log.gz';
       const bytes = new TextEncoder().encode(timed[i].text);
       const gz = isLatest ? null : await gzipText(timed[i].text);
-      const violations = BANNED.filter((r) => r.re.test(timed[i].text)).map((r) => r.label);
+      const violations = terms.filter((t) => bannedMatch(timed[i].text, terms) === t);
       built.push({
         name,
         text: timed[i].text,
@@ -505,8 +520,9 @@
       appleskin: a.appleskin + f.stats.removed.appleskin,
     }), { combined: 0, appleskin: 0 });
     const violations = built.flatMap((f) => f.violations.map((v) => f.name + ': ' + v));
+    const totalDeletedLines = built.reduce((a, f) => a + f.stats.deletedLines, 0);
 
-    return { files: built, zipBytes, totalRemoved, violations, now, timeline };
+    return { files: built, zipBytes, totalRemoved, totalDeletedLines, terms, violations, now, timeline };
   }
 
   async function ingestFiles(fileList) {
@@ -551,7 +567,8 @@
   }
 
   return {
-    BANNED, generate, ingestFiles, download, createZip, gzipText,
+    DEFAULT_BANNED_TERMS, parseTerms, bannedMatch, normalizeForMatch,
+    generate, ingestFiles, download, createZip, gzipText,
     sanitizeId, displayName, fmtBytes, fmtClock, fmtDate, fmtTime,
   };
 });

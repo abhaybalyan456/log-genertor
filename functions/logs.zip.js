@@ -5,10 +5,12 @@ import generator from '../src/generator.js';
 // GET /logs.zip  ->  freshly generated logs.zip with current local date/time
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
+  const ban = url.searchParams.get('ban');
   const result = await generator.generate({
     modA: url.searchParams.get('a') || 'adin',
     modB: url.searchParams.get('b') || 'echo',
     timing: url.searchParams.get('timing') === 'start' ? 'start' : 'end',
+    bannedTerms: ban === null ? undefined : ban,
     now: new Date(),
   });
   return new Response(result.zipBytes, {
