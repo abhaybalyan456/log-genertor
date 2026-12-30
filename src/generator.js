@@ -1,10 +1,14 @@
-/* Log folder generator — offline, browser-only pipeline.
+/* Log folder generator — shared browser / Cloudflare Pages Functions pipeline.
  * 1. Scrub forbidden client/mod traces from log text
  * 2. Brand two fresh mods into mod list, resource list and startup lines
  * 3. Shift every timestamp onto the current local date/time
  * 4. Pack two .log.gz files + latest.log into logs.zip
  */
-(function () {
+(function (root, factory) {
+  const api = factory(root);
+  root.LogGenerator = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
   const BANNED = [
@@ -451,7 +455,7 @@
   /* ------------------------- main pipeline ------------------------- */
 
   function builtInFiles() {
-    const s = window.LOG_SAMPLES;
+    const s = root.LOG_SAMPLES;
     return [
       { name: '2026-12-30-1.log.gz', text: s.session1.text, crlf: s.session1.crlf },
       { name: '2026-12-30-2.log.gz', text: s.session2.text, crlf: s.session2.crlf },
@@ -534,6 +538,7 @@
   }
 
   function download(bytes, filename) {
+    if (typeof document === 'undefined') return;
     const blob = new Blob([bytes], { type: 'application/zip' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -545,8 +550,8 @@
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
-  window.LogGenerator = {
-    BANNED, generate, ingestFiles, download,
+  return {
+    BANNED, generate, ingestFiles, download, createZip, gzipText,
     sanitizeId, displayName, fmtBytes, fmtClock, fmtDate, fmtTime,
   };
-})();
+});

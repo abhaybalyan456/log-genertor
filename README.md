@@ -31,7 +31,28 @@ npx wrangler pages deploy . --project-name=logs-folder-generator
 
 `wrangler.toml` supplies the project name and `pages_build_output_dir = "."`; `.cfignore` keeps repo files out of the upload.
 
-Both options serve `index.html`, `styles.css`, `404.html`, `_headers`, and `src/*.js`. Everything runs in the visitor's browser, including `.log.gz` and `logs.zip` creation.
+Both options serve `index.html`, `styles.css`, `404.html`, `_headers`, `manifest.json`, `src/*.js`, and the Pages Functions in `functions/`.
+
+## Machine endpoints (used by the desktop tool)
+
+Cloudflare Pages Functions serve fresh artifacts on demand — no server to run:
+
+- `GET /logs.zip` → freshly generated `logs.zip` with current local date/time and clean `adin` / `echo` logs. Optional query params `?a=adin&b=echo&timing=end`.
+- `GET /manifest.json` → `{ protocol: "logforge-v1", version: "2.0.0", endpoints, defaults }`.
+
+## Desktop tool (`desktop/LogForge.exe`)
+
+`desktop/LogForge.exe` is a standalone Windows WinForms dashboard (compiled from `desktop/LogCore.cs` + `desktop/LogForge.cs`; source included, no installer or runtime install needed on Windows 10/11).
+
+Dashboard settings, all persisted to `desktop/settings.ini`:
+
+- **Game folder** — defaults to `C:\Users\abhay_balyan\AppData\Roaming\.tlauncher\legacy\Minecraft\game`, with *Browse* and *Auto-detect*.
+- **Logs website URL** — defaults to `https://log-genertor.pages.dev/`; change it any time, plus a *Check endpoint* button that reads `/manifest.json`.
+- **Cleanup toggles** — clear `logs` (all files including `latest.log` and `.log.gz`), clear `crash-reports`, clear fuzzy-matching configs, remove temporary `logs.zip`.
+- **Config name targets & similarity %** — default 70% similarity against `adin, echo, combinedclient, appleskin, mousetweaks`, scanned inside `config` and `defaultconfigs` (editable).
+- **Scan / Dry run** and **Run clean & install logs** with a confirmation summary and a timestamped activity log.
+
+Order of operations on run: download and validate `logs.zip` first, clear `logs` and `crash-reports`, delete matching config files/folders, extract the zip into `logs`, then delete the temporary zip. Every path is verified to stay inside the selected game folder; reparse points (symlinks/junctions) and outside paths are skipped.
 
 ## What it produces
 

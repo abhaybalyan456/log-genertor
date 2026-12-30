@@ -1,0 +1,14 @@
+{
+  "protocol": "logforge-v1",
+  "version": "2.0.0",
+  "endpoints": {
+    "logsZip": "/logs.zip",
+    "manifest": "/manifest.json"
+  },
+  "defaults": {
+    "modA": "adin",
+    "modB": "echo",
+    "timing": "end"
+  },
+  "files": ["<YYYY-MM-DD>-1.log.gz", "<YYYY-MM-DD>-2.log.gz", "latest.log"]
+}

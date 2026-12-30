@@ -2,3 +2,9 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Cache-Control: public, max-age=0, must-revalidate
+
+/logs.zip
+  Cache-Control: no-store
+
+/manifest.json
+  Cache-Control: no-store
